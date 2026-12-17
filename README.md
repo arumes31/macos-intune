@@ -8,7 +8,25 @@ the publisher's code signature before anything runs as root.
 They are designed to be deployed as **Intune → Devices → macOS → Shell scripts**, but work
 equally well from any MDM, Jamf policy, or a `launchd` job.
 
----
+
+## Safe first check
+
+You need a managed Mac and a test device group for the installation pilot.
+To preflight the scripts without fetching anything, writing to `/Applications`,
+or running as root, run this from the checkout:
+
+```bash
+for script in ./macOS-Maintain-*.sh; do
+  bash -n "$script" || exit 1
+done
+```
+
+A successful syntax check prints nothing and exits `0`; a shell error identifies
+the offending script. It does **not** validate the vendor endpoint, signing
+identity or installation. There is no common dry-run flag: running an updater
+as root can install software. Next, assign one script to a small test group,
+check the [exit-code meanings](#exit-codes), and review the Intune logs before
+assigning it widely. See [runtime requirements](#requirements).
 
 ## Contents
 
@@ -31,7 +49,6 @@ equally well from any MDM, Jamf policy, or a `launchd` job.
 \* Logi Options+ has no reliable public version endpoint, so it uses HTTP ETag/Content-Length
 change detection instead of a version comparison. See [Per-app notes](#per-app-notes).
 
----
 
 ## How a script works
 
@@ -62,7 +79,6 @@ Every script follows the same lifecycle:
 Deferrals and "vendor unreachable" return `0` on purpose so a transient condition doesn't
 flag the device red; the next scheduled run re-evaluates.
 
----
 
 ## Deploying in Intune
 
@@ -89,7 +105,6 @@ The Intune agent runs scripts from
   `shasum`, `defaults`, `unzip`, `pgrep`. No `jq`, `python`, or Homebrew dependency.
 - Outbound HTTPS to the vendor domains listed under [Network endpoints](#network-endpoints).
 
----
 
 ## Security
 
@@ -114,7 +129,6 @@ unsigned, tampered, or unexpectedly-signed payload. Team IDs are sourced from th
 [Installomator](https://github.com/Installomator/Installomator) project; Parallels' Team ID
 is additionally documented in Parallels' own kernel-extension KB.
 
----
 
 ## Per-app notes
 
@@ -161,7 +175,6 @@ Apps whose installed version isn't directly comparable store their state across 
 
 > Rename the `com.company.*` domain and `CompanyPatching` directory to your organization's identifier before production use.
 
----
 
 ## Network endpoints
 
@@ -181,7 +194,6 @@ desktop.figma.com
 ffc-static-cdn.oobesaas.adobe.com  ccmdls.adobe.com
 ```
 
----
 
 ## Design notes
 
@@ -202,7 +214,6 @@ ffc-static-cdn.oobesaas.adobe.com  ccmdls.adobe.com
 - **Fail closed.** Any signature/Team-ID/checksum failure aborts with exit 1 rather than
   installing an unverified binary.
 
----
 
 ## Troubleshooting
 
@@ -220,7 +231,6 @@ ffc-static-cdn.oobesaas.adobe.com  ccmdls.adobe.com
   sudo bash macOS-Maintain-MicrosoftEdge.sh
   ```
 
----
 
 ## Possible future enhancements
 
